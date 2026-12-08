@@ -18,18 +18,30 @@ contract SuperNodeState is INodeState, System {
         lock = false;
     }
 
-    function upload(uint[] memory _ids, uint[] memory _states) public override onlyFormalSN noReentrant {
+    function upload(uint[] memory _ids, uint[] memory _states) public override noReentrant {
         require(_ids.length > 0, "empty ids");
         require(_ids.length <= 20, "too more ids");
         require(_ids.length == _states.length, "id list isn't matched with state list");
 
         for(uint i; i < _states.length; i++) {
+            if(_states[i] == Constant.NODE_STATE_INIT) {
+                revert("contain invalid state: 0");
+            }
             if(_states[i] == Constant.NODE_STATE_DISABLE) {
                 revert("temporarily pause update status");
             }
         }
 
         address[] memory sns = getSuperNodeStorage().getTops();
+        bool flag = false;
+        for(uint i; i < sns.length; i++) {
+            if(msg.sender == sns[i]) {
+                flag = true;
+                break;
+            }
+        }
+        require(flag, "invalid caller for upload");
+
         ISuperNodeStorage.SuperNodeInfo memory info;
         for(uint i; i < _ids.length; i++) {
             info = getSuperNodeStorage().getInfoByID(_ids[i]);
@@ -37,7 +49,9 @@ contract SuperNodeState is INodeState, System {
                 continue;
             }
             id2addr2state[_ids[i]][msg.sender] = _states[i];
-            update(_ids[i], _states[i], sns);
+            if(update(_ids[i], _states[i], sns)) {
+                break;
+            }
         }
     }
 
@@ -54,23 +68,20 @@ contract SuperNodeState is INodeState, System {
         return id2addr2state[_id][_addr];
     }
 
-    function update(uint _id, uint _state, address[] memory _sns) internal {
+    function update(uint _id, uint _state, address[] memory _sns) internal returns(bool) {
         uint num;
-        bool ok;
         for(uint i; i < _sns.length; i++) {
             if(_state == id2addr2state[_id][_sns[i]]) {
                 num+=1;
             }
-            if(num > _sns.length * 2 /3) {
-                ok = true;
-                break;
-            }
         }
-        if(ok) {
+        if(num > _sns.length * 2 /3) {
             getSuperNodeLogic().changeState(_id, _state);
             for(uint i; i < _sns.length; i++) {
                 id2addr2state[_id][_sns[i]] = 0;
             }
+            return true;
         }
+        return false;
     }
 }
