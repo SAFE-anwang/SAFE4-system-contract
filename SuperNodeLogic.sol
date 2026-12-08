@@ -222,7 +222,7 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
     }
 
     function changeState(uint _id, uint _state) public override onlySuperNodeStateContract {
-        if(!getSuperNodeStorage().existID(_id)) {
+        if(_state == Constant.NODE_STATE_INIT || !getSuperNodeStorage().existID(_id)) {
             return;
         }
         ISuperNodeStorage.SuperNodeInfo memory info = getSuperNodeStorage().getInfoByID(_id);
