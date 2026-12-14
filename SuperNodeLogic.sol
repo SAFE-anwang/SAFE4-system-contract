@@ -83,8 +83,16 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
     }
 
     function reward(address _addr) public payable override onlySystemRewardContract {
-        require(getSuperNodeStorage().exist(_addr), "non-existent supernode");
-        require(msg.value >= RewardUtil.getSNReward(block.number, getPropertyValue("block_space")), "invalid reward");
+        require(msg.value >= RewardUtil.getSNReward(block.number, getPropertyValue("block_space")), "invalid supernode reward");
+        address[] memory sns = getSuperNodeStorage().getTops();
+        bool flag = false;
+        for(uint i; i < sns.length; i++) {
+            if(_addr == sns[i]) {
+                flag = true;
+                break;
+            }
+        }
+        require(flag, "addr isn't top49");
         ISuperNodeStorage.SuperNodeInfo memory info = getSuperNodeStorage().getInfo(_addr);
         uint creatorReward = msg.value * info.incentivePlan.creator / Constant.MAX_INCENTIVE;
         uint partnerReward = msg.value * info.incentivePlan.partner / Constant.MAX_INCENTIVE;
