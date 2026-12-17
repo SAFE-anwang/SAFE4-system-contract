@@ -35,47 +35,6 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
     mapping(address => uint[]) public partner2ids;
     mapping(address => mapping(uint => uint)) partner2id2index;
 
-    function init() public {
-        require(msg.sender == address(0xAC110c0f70867F77D9d230e377043F52480A0B7d), "invalid caller");
-        uint id;
-        for(uint i; i < ids.length; i++) {
-            id = ids[i];
-            SuperNodeInfo memory info = addr2info[id2addr[id]];
-            id2name[id] = info.name;
-            id2creator[id] = info.creator;
-            id2enode[id] = info.enode;
-            id2description[id] = info.description;
-            id2isOfficial[id] = info.isOfficial;
-            id2state[id] = info.state;
-            for(uint k; k < info.founders.length; k++) {
-                id2founders[id].push(info.founders[k]);
-            }
-            id2incentivePlan[id] = info.incentivePlan;
-            id2isUnion[id] = info.isUnion;
-            id2lastRewardHeight[id] = info.lastRewardHeight;
-            id2createHeight[id] = info.createHeight;
-            id2updateHeight[id] = info.updateHeight;
-
-            addr2id[info.addr] = id;
-            name2id[info.name] = id;
-            enode2id[info.enode] = id;
-
-            if(creator2id2index[info.creator][id] == 0) {
-                creator2ids[info.creator].push(id);
-                creator2id2index[info.creator][id] = creator2ids[info.creator].length;
-            }
-            for(uint k = 1; k < info.founders.length; k++) {
-                if(info.founders[k].addr == info.creator) {
-                    continue;
-                }
-                if(partner2id2index[info.founders[k].addr][id] == 0) {
-                    partner2ids[info.founders[k].addr].push(id);
-                    partner2id2index[info.founders[k].addr][id] = partner2ids[info.founders[k].addr].length;
-                }
-            }
-        }
-    }
-
     function create(address _addr, bool _isUnion, uint _lockID, uint _amount, string memory _name, string memory _enode, string memory _description, IncentivePlan memory _incentivePlan, uint _unlockHeight) public override onlySuperNodeLogic {
         uint id = ++no;
         ids.push(id);
@@ -238,12 +197,39 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
         }
     }
 
-    function getInfo(address _addr) public view override returns (SuperNodeInfo memory) {
-        return addr2info[_addr];
+    function getInfo(address _addr) public view override returns (SuperNodeInfo memory info) {
+        uint id = addr2id[_addr];
+        info.id = id;
+        info.name = id2name[id];
+        info.addr = _addr;
+        info.creator = id2creator[id];
+        info.enode = id2enode[id];
+        info.description = id2description[id];
+        info.isOfficial = id2isOfficial[id];
+        info.state = id2state[id];
+        info.founders = id2founders[id];
+        info.incentivePlan = id2incentivePlan[id];
+        info.isUnion = id2isUnion[id];
+        info.lastRewardHeight = id2lastRewardHeight[id];
+        info.createHeight = id2createHeight[id];
+        info.updateHeight = id2updateHeight[id];
     }
 
-    function getInfoByID(uint _id) public view override returns (SuperNodeInfo memory) {
-        return addr2info[id2addr[_id]];
+    function getInfoByID(uint _id) public view override returns (SuperNodeInfo memory info) {
+        info.id = _id;
+        info.name = id2name[_id];
+        info.addr = id2addr[_id];
+        info.creator = id2creator[_id];
+        info.enode = id2enode[_id];
+        info.description = id2description[_id];
+        info.isOfficial = id2isOfficial[_id];
+        info.state = id2state[_id];
+        info.founders = id2founders[_id];
+        info.incentivePlan = id2incentivePlan[_id];
+        info.isUnion = id2isUnion[_id];
+        info.lastRewardHeight = id2lastRewardHeight[_id];
+        info.createHeight = id2createHeight[_id];
+        info.updateHeight = id2updateHeight[_id];
     }
 
     function getDisableHeight(uint _id) public view returns (uint) {
@@ -336,27 +322,26 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
         address[] memory addrs = new address[](ids.length);
         uint num;
         for(uint i; i < ids.length; i++) {
-            address addr = id2addr[ids[i]];
-            SuperNodeInfo memory info = addr2info[addr];
-            if(info.state != Constant.NODE_STATE_START) {
+            uint id = ids[i];
+            if(id2state[id] != Constant.NODE_STATE_START) {
                 continue;
             }
             uint lockAmount;
             // check creator
-            if(block.number >= info.founders[0].unlockHeight) { // creator must be locked
+            if(block.number >= id2founders[id][0].unlockHeight) { // creator must be locked
                 continue;
             }
-            lockAmount += info.founders[0].amount;
+            lockAmount += id2founders[id][0].amount;
             // check partner
-            for(uint k = 1; k < info.founders.length; k++) {
-                if(block.number < info.founders[k].unlockHeight) {
-                    lockAmount += info.founders[k].amount;
+            for(uint k = 1; k < id2founders[id].length; k++) {
+                if(block.number < id2founders[id][k].unlockHeight) {
+                    lockAmount += id2founders[id][k].amount;
                 }
             }
             if(lockAmount < minAmount) {
                 continue;
             }
-            addrs[num++] = addr;
+            addrs[num++] = id2addr[id];
         }
 
         if(num == 0) {
