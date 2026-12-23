@@ -5,13 +5,13 @@ import "./System.sol";
 import "./utils/ArrayUtil.sol";
 
 contract SuperNodeStorage is ISuperNodeStorage, System {
-    uint no; // supernode no.
+    uint public no; // supernode no.
     mapping(address => SuperNodeInfo) addr2info; // discard
-    uint[] ids;
-    mapping(uint => address) id2addr;
+    uint[] public ids;
+    mapping(uint => address) public id2addr;
     mapping(string => address) name2addr; // discard
     mapping(string => address) enode2addr; // discard
-    mapping(uint => uint) id2disableHeight;
+    mapping(uint => uint) public id2disableHeight;
 
     mapping(uint => string) public id2name;
     mapping(uint => address) public id2creator;
@@ -31,9 +31,9 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
     mapping(string => uint) public enode2id;
 
     mapping(address => uint[]) public creator2ids;
-    mapping(address => mapping(uint => uint)) creator2id2index;
+    mapping(address => mapping(uint => uint)) public creator2id2index;
     mapping(address => uint[]) public partner2ids;
-    mapping(address => mapping(uint => uint)) partner2id2index;
+    mapping(address => mapping(uint => uint)) public partner2id2index;
 
     function create(address _addr, bool _isUnion, uint _lockID, uint _amount, string memory _name, string memory _enode, string memory _description, IncentivePlan memory _incentivePlan, uint _unlockHeight) public override onlySuperNodeLogic {
         uint id = ++no;
@@ -79,8 +79,6 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
         id2updateHeight[id] = block.number;
         addr2id[_newAddr] = id;
         delete addr2id[_addr];
-        name2addr[id2name[id]] = _newAddr;
-        enode2addr[id2enode[id]] = _newAddr;
     }
 
     function updateName(address _addr, string memory _name) public override onlySuperNodeLogic {
@@ -198,21 +196,7 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
     }
 
     function getInfo(address _addr) public view override returns (SuperNodeInfo memory info) {
-        uint id = addr2id[_addr];
-        info.id = id;
-        info.name = id2name[id];
-        info.addr = _addr;
-        info.creator = id2creator[id];
-        info.enode = id2enode[id];
-        info.description = id2description[id];
-        info.isOfficial = id2isOfficial[id];
-        info.state = id2state[id];
-        info.founders = id2founders[id];
-        info.incentivePlan = id2incentivePlan[id];
-        info.isUnion = id2isUnion[id];
-        info.lastRewardHeight = id2lastRewardHeight[id];
-        info.createHeight = id2createHeight[id];
-        info.updateHeight = id2updateHeight[id];
+        return getInfoByID(addr2id[_addr]);
     }
 
     function getInfoByID(uint _id) public view override returns (SuperNodeInfo memory info) {
@@ -241,22 +225,24 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
     }
 
     function getAll(uint _start, uint _count) public view override returns (address[] memory) {
-        require(ids.length > 0, "insufficient quantity");
-        require(_start < ids.length, "invalid _start, exceed supernode number");
+        uint len = ids.length;
+        require(len > 0, "insufficient quantity");
+        require(_start < len, "invalid _start, exceed supernode number");
         require(_count > 0 && _count <= 100, "return 1-100 supernodes");
 
-        address[] memory addrs = new address[](ids.length);
-        for(uint i; i < ids.length; i++) {
+        address[] memory addrs = new address[](len);
+        for(uint i; i < len; i++) {
             addrs[i] = id2addr[ids[i]];
         }
-        sortByVoteNum(addrs, 0, ids.length - 1);
-        if(_start == 0 && _start + _count >= ids.length) {
+        uint[] memory voteNums = getSNVote().getTotalVoteNums(addrs);
+        selectTopK(addrs, voteNums, voteNums.length);
+        if(_start == 0 && _start + _count >= len) {
             return addrs;
         }
 
         uint num = _count;
-        if(_start + _count >= ids.length) {
-            num = ids.length - _start;
+        if(_start + _count >= len) {
+            num = len - _start;
         }
         address[] memory ret = new address[](num);
         for(uint i; i < num; i++) {
@@ -270,19 +256,20 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
     }
 
     function getAddrs4Creator(address _creator, uint _start, uint _count) public view override returns (address[] memory) {
-        uint addrNum = creator2ids[_creator].length;
-        require(addrNum > 0, "insufficient quantity");
-        require(_start < addrNum, "invalid _start, must be in [0, getAddrNum4Creator())");
+        uint[] memory creatorIDs = creator2ids[_creator];
+        uint len = creatorIDs.length;
+        require(len > 0, "insufficient quantity");
+        require(_start < len, "invalid _start, must be in [0, getAddrNum4Creator())");
         require(_count > 0 && _count <= 100, "max return 100 supernodes");
 
-        address[] memory addrs = new address[](addrNum);
-        for(uint i; i < addrNum; i++) {
-            addrs[i] = id2addr[creator2ids[_creator][i]];
+        address[] memory addrs = new address[](len);
+        for(uint i; i < len; i++) {
+            addrs[i] = id2addr[creatorIDs[i]];
         }
 
         uint num = _count;
-        if(_start + _count >= addrNum) {
-            num = addrNum - _start;
+        if(_start + _count >= len) {
+            num = len - _start;
         }
         address[] memory ret = new address[](num);
         for(uint i; i < num; i++) {
@@ -296,19 +283,20 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
     }
 
     function getAddrs4Partner(address _partner, uint _start, uint _count) public view override returns (address[] memory) {
-        uint addrNum = partner2ids[_partner].length;
-        require(addrNum > 0, "insufficient quantity");
-        require(_start < addrNum, "invalid _start, must be in [0, getAddrNum4Partner())");
+        uint[] memory partnerIDs = partner2ids[_partner];
+        uint len = partnerIDs.length;
+        require(len > 0, "insufficient quantity");
+        require(_start < len, "invalid _start, must be in [0, getAddrNum4Partner())");
         require(_count > 0 && _count <= 100, "max return 100 supernodes");
 
-        address[] memory addrs = new address[](addrNum);
-        for(uint i; i < addrNum; i++) {
-            addrs[i] = id2addr[partner2ids[_partner][i]];
+        address[] memory addrs = new address[](len);
+        for(uint i; i < len; i++) {
+            addrs[i] = id2addr[partnerIDs[i]];
         }
 
         uint num = _count;
-        if(_start + _count >= addrNum) {
-            num = addrNum - _start;
+        if(_start + _count >= len) {
+            num = len - _start;
         }
         address[] memory ret = new address[](num);
         for(uint i; i < num; i++) {
@@ -319,47 +307,51 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
 
     function getTops() public view override returns (address[] memory) {
         uint minAmount = getPropertyValue("supernode_min_amount") * Constant.COIN;
-        address[] memory addrs = new address[](ids.length);
+        uint len = ids.length;
+        address[] memory addrs = new address[](len);
         uint num;
-        for(uint i; i < ids.length; i++) {
-            uint id = ids[i];
-            if(id2state[id] != Constant.NODE_STATE_START) {
-                continue;
-            }
-            uint lockAmount;
-            // check creator
-            if(block.number >= id2founders[id][0].unlockHeight) { // creator must be locked
-                continue;
-            }
-            lockAmount += id2founders[id][0].amount;
-            // check partner
-            for(uint k = 1; k < id2founders[id].length; k++) {
-                if(block.number < id2founders[id][k].unlockHeight) {
-                    lockAmount += id2founders[id][k].amount;
+        uint id;
+        ISuperNodeStorage.MemberInfo[] memory founders;
+        unchecked {
+            for(uint i; i < len; i++) {
+                id = ids[i];
+                if(id2state[id] != Constant.NODE_STATE_START) {
+                    continue;
                 }
+                uint lockAmount;
+                founders = id2founders[id];
+                // check creator
+                if(block.number >= founders[0].unlockHeight) { // creator must be locked
+                    continue;
+                }
+                lockAmount += founders[0].amount;
+                // check partner
+                uint foundersLen = founders.length;
+                for(uint k = 1; k < foundersLen; k++) {
+                    if(block.number < founders[k].unlockHeight) {
+                        lockAmount += founders[k].amount;
+                    }
+                }
+                if(lockAmount < minAmount) {
+                    continue;
+                }
+                addrs[num] = id2addr[id];
+                num++;
             }
-            if(lockAmount < minAmount) {
-                continue;
-            }
-            addrs[num++] = id2addr[id];
         }
 
         if(num == 0) {
             return getOfficials();
         }
 
-        if(num > 1) {
-            // sort by vote number
-            sortByVoteNum(addrs, 0, num - 1);
-        }
-
-        // get top, max: MAX_NUM
+        uint[] memory voteNums = getSNVote().getTotalVoteNums(addrs);
         uint maxNum = getPropertyValue("supernode_max_num");
-        if(num > maxNum) {
-            num = maxNum;
+        uint m = num > maxNum ? maxNum : num;
+        if (num > 1 && m > 0) {
+            selectTopK(addrs, voteNums, m);
         }
-        address[] memory ret = new address[](num);
-        for(uint i; i < num; i++) {
+        address[] memory ret = new address[](m);
+        for(uint i; i < m; i++) {
             ret[i] = addrs[i];
         }
         return ret;
@@ -367,37 +359,43 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
 
     function getTops4Creator(address _creator) public view override returns (address[] memory ret) {
         address[] memory tops = getTops();
+        uint len = tops.length;
+        address[] memory addrs = new address[](len);
         uint num;
-        address[] memory addrs = new address[](tops.length);
-        for(uint i; i < tops.length; i++) {
-            if(id2creator[addr2id[tops[i]]] == _creator) {
-                addrs[num++] = tops[i];
+        address top;
+        for(uint i; i < len; i++) {
+            top = tops[i];
+            if(id2creator[addr2id[top]] == _creator) {
+                addrs[num++] = top;
             }
         }
-        if(num == 0) {
-            return ret;
+        if(num > 0) {
+            ret = new address[](num);
+            for(uint i; i < num; i++) {
+                ret[i] = addrs[i];
+            }
         }
-        ret = new address[](num);
-        for(uint i; i < num; i++) {
-            ret[i] = addrs[i];
-        }
+        return ret;
     }
 
     function getOfficials() public view override returns (address[] memory ret) {
+        uint len = ids.length;
+        address[] memory addrs = new address[](len);
         uint num;
-        address[] memory addrs = new address[](ids.length);
-        for(uint i; i < ids.length; i++) {
-            if(id2isOfficial[ids[i]]) {
-                addrs[num++] = id2addr[ids[i]];
+        uint id;
+        for(uint i; i < len; i++) {
+            id = ids[i];
+            if(id2isOfficial[id]) {
+                addrs[num++] = id2addr[id];
             }
         }
-        if(num == 0) {
-            return ret;
+        if(num > 0) {
+            ret = new address[](num);
+            for(uint i; i < num; i++) {
+                ret[i] == addrs[i];
+            }
         }
-        ret = new address[](num);
-        for(uint i; i < num; i++) {
-            ret[i] == addrs[i];
-        }
+        return ret;
     }
 
     function exist(address _addr) public view override returns (bool) {
@@ -418,8 +416,10 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
 
     function existLockID(address _addr, uint _lockID) public view override returns (bool) {
         uint id = addr2id[_addr];
-        for(uint i; i < id2founders[id].length; i++) {
-            if(id2founders[id][i].lockID == _lockID) {
+        MemberInfo[] memory founders = id2founders[id];
+        uint len = founders.length;
+        for(uint i; i < len; i++) {
+            if(founders[i].lockID == _lockID) {
                 return true;
             }
         }
@@ -435,13 +435,15 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
         if(id == 0) {
             return false;
         }
-        if(block.number >= id2founders[id][0].unlockHeight) { // creator must be locked
+        MemberInfo[] memory founders = id2founders[id];
+        if(block.number >= founders[0].unlockHeight) { // creator must be locked
             return false;
         }
-        uint lockAmount = id2founders[id][0].amount;
-        for(uint i = 1; i < id2founders[id].length; i++) {
-            if(block.number < id2founders[id][i].unlockHeight) {
-                lockAmount += id2founders[id][i].amount;
+        uint lockAmount = founders[0].amount;
+        uint len = founders.length;
+        for(uint i = 1; i < len; i++) {
+            if(block.number < founders[i].unlockHeight) {
+                lockAmount += founders[i].amount;
             }
         }
         if(lockAmount < getPropertyValue("supernode_min_amount") * Constant.COIN) {
@@ -452,7 +454,8 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
 
     function isFormal(address _addr) public view override returns (bool) {
         address[] memory tops = getTops();
-        for(uint i; i < tops.length; i++) {
+        uint len = tops.length;
+        for(uint i; i < len; i++) {
             if(_addr == tops[i]) {
                 return true;
             }
@@ -477,23 +480,26 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
         return false;
     }
 
-    function sortByVoteNum(address[] memory _arr, uint _left, uint _right) internal view {
-        uint i = _left;
-        uint j = _right;
-        if (i == j) return;
-        address middle = _arr[_left + (_right - _left) / 2];
-        while(i <= j) {
-            while(getSNVote().getTotalVoteNum(_arr[i]) > getSNVote().getTotalVoteNum(middle)) i++;
-            while(getSNVote().getTotalVoteNum(middle) > getSNVote().getTotalVoteNum(_arr[j]) && j > 0) j--;
-            if(i <= j) {
-                (_arr[i], _arr[j]) = (_arr[j], _arr[i]);
-                i++;
-                if(j != 0) j--;
+    function selectTopK(address[] memory _addrs, uint[] memory _votes, uint k) internal pure {
+        uint n = _votes.length;
+        if (n < 2 || k == 0) return;
+        if (k > n) k = n;
+        unchecked {
+            for (uint i = 0; i < k; i++) {
+                uint maxIdx = i;
+                uint maxVote = _votes[i];
+                for (uint j = i + 1; j < n; j++) {
+                    uint v = _votes[j];
+                    if (v > maxVote) {
+                        maxVote = v;
+                        maxIdx = j;
+                    }
+                }
+                if (maxIdx != i) {
+                    (_addrs[i], _addrs[maxIdx]) = (_addrs[maxIdx], _addrs[i]);
+                    (_votes[i], _votes[maxIdx]) = (_votes[maxIdx], _votes[i]);
+                }
             }
         }
-        if(_left < j)
-            sortByVoteNum(_arr, _left, j);
-        if(i < _right)
-            sortByVoteNum(_arr, i, _right);
     }
 }
