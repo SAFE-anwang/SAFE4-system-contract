@@ -19,22 +19,27 @@ contract SuperNodeState is INodeState, System {
     }
 
     function upload(uint[] memory _ids, uint[] memory _states) public override noReentrant {
-        require(_ids.length > 0, "empty ids");
-        require(_ids.length <= 20, "too more ids");
-        require(_ids.length == _states.length, "id list isn't matched with state list");
+        uint len = _ids.length;
+        require(len > 0, "empty ids");
+        require(len <= 20, "too more ids");
+        require(len == _states.length, "id list isn't matched with state list");
 
-        for(uint i; i < _states.length; i++) {
-            if(_states[i] == Constant.NODE_STATE_INIT) {
+        uint state;
+        for(uint i; i < len; i++) {
+            state = _states[i];
+            if(state == Constant.NODE_STATE_INIT) {
                 revert("contain invalid state: 0");
             }
-            if(_states[i] == Constant.NODE_STATE_DISABLE) {
+            if(state == Constant.NODE_STATE_DISABLE) {
                 revert("temporarily pause update status");
             }
         }
 
-        address[] memory sns = getSuperNodeStorage().getTops();
+        ISuperNodeStorage snStorage = getSuperNodeStorage();
+        address[] memory sns = snStorage.getTops();
+        uint snLen = sns.length;
         bool flag = false;
-        for(uint i; i < sns.length; i++) {
+        for(uint i; i < snLen; i++) {
             if(msg.sender == sns[i]) {
                 flag = true;
                 break;
@@ -42,14 +47,15 @@ contract SuperNodeState is INodeState, System {
         }
         require(flag, "invalid caller for upload");
 
-        ISuperNodeStorage.SuperNodeInfo memory info;
-        for(uint i; i < _ids.length; i++) {
-            info = getSuperNodeStorage().getInfoByID(_ids[i]);
-            if(info.id == 0 || info.state == _states[i]) {
+        uint id;
+        for(uint i; i < len; i++) {
+            id = _ids[i];
+            state = _states[i];
+            if(snStorage.id2addr(id) == address(0) || snStorage.id2state(id) == state) {
                 continue;
             }
-            id2addr2state[_ids[i]][msg.sender] = _states[i];
-            if(update(_ids[i], _states[i], sns)) {
+            id2addr2state[id][msg.sender] = state;
+            if(update(id, state, sns)) {
                 break;
             }
         }
