@@ -406,6 +406,20 @@ contract SNVote is ISNVote, System {
         return dst2num[_addr];
     }
 
+    function getTotalVoteNums(address[] memory _addrs) public view override returns (uint[] memory ret) {
+        uint len = _addrs.length;
+        if(len == 0) {
+            return ret;
+        }
+        ret = new uint[](len);
+        unchecked {
+            for(uint i; i < len; i++) {
+                ret[i] = dst2num[_addrs[i]];
+            }
+        }
+        return ret;
+    }
+
     function getVoterNum(address _addr) public view override returns (uint) {
         return dst2voters[_addr].length;
     }

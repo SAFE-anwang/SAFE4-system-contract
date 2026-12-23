@@ -54,6 +54,7 @@ interface ISNVote {
     function getTotalAmount(address _addr) external view returns (uint);
     // get supernodes's/proxy's total voteNum
     function getTotalVoteNum(address _addr) external view returns (uint);
+    function getTotalVoteNums(address[] memory _addrs) external view returns (uint[] memory);
 
     // get supernode's/proxy's voter number
     function getVoterNum(address _addr) external view returns (uint);
