@@ -61,92 +61,84 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
         creator2id2index[tx.origin][id] = creator2ids[tx.origin].length;
     }
 
-    function append(address _addr, uint _lockID, uint _amount, uint _unlockHeight) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        id2founders[id].push(MemberInfo(_lockID, tx.origin, _amount, _unlockHeight));
-        id2updateHeight[id] = block.number;
-        if(tx.origin != id2creator[id]) {
-            if(partner2id2index[tx.origin][id] == 0) {
-                partner2ids[tx.origin].push(id);
-                partner2id2index[tx.origin][id] = partner2ids[tx.origin].length;
+    function append(uint _id, uint _lockID, uint _amount, uint _unlockHeight) public override onlySuperNodeLogic {
+        id2founders[_id].push(MemberInfo(_lockID, tx.origin, _amount, _unlockHeight));
+        id2updateHeight[_id] = block.number;
+        if(tx.origin != id2creator[_id]) {
+            if(partner2id2index[tx.origin][_id] == 0) {
+                partner2ids[tx.origin].push(_id);
+                partner2id2index[tx.origin][_id] = partner2ids[tx.origin].length;
             }
         }
     }
 
-    function updateAddress(address _addr, address _newAddr) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        id2addr[id] = _newAddr;
-        id2updateHeight[id] = block.number;
-        addr2id[_newAddr] = id;
-        delete addr2id[_addr];
+    function updateAddress(uint _id, address _newAddr) public override onlySuperNodeLogic {
+        address addr = id2addr[_id];
+        id2addr[_id] = _newAddr;
+        id2updateHeight[_id] = block.number;
+        addr2id[_newAddr] = _id;
+        delete addr2id[addr];
     }
 
-    function updateName(address _addr, string memory _name) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        string memory oldName = id2name[id];
-        id2name[id] = _name;
-        id2updateHeight[id] = block.number;
-        name2id[_name] = id;
+    function updateName(uint _id, string memory _name) public override onlySuperNodeLogic {
+        string memory oldName = id2name[_id];
+        id2name[_id] = _name;
+        id2updateHeight[_id] = block.number;
+        name2id[_name] = _id;
         delete name2id[oldName];
     }
 
-    function updateEnode(address _addr, string memory _enode) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        string memory oldEnode = id2enode[id];
-        id2enode[id] = _enode;
-        id2updateHeight[id] = block.number;
-        enode2id[_enode] = id;
+    function updateEnode(uint _id, string memory _enode) public override onlySuperNodeLogic {
+        string memory oldEnode = id2enode[_id];
+        id2enode[_id] = _enode;
+        id2updateHeight[_id] = block.number;
+        enode2id[_enode] = _id;
         delete enode2id[oldEnode];
     }
 
-    function updateDescription(address _addr, string memory _description) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        id2description[id] = _description;
-        id2updateHeight[id] = block.number;
+    function updateDescription(uint _id, string memory _description) public override onlySuperNodeLogic {
+        id2description[_id] = _description;
+        id2updateHeight[_id] = block.number;
     }
 
-    function updateIncentivePlan(address _addr, uint _creatorIncentive, uint _partnerIncentive, uint _voterIncentive) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        id2incentivePlan[id] = IncentivePlan(_creatorIncentive, _partnerIncentive, _voterIncentive);
-        id2updateHeight[id] = block.number;
+    function updateIncentivePlan(uint _id, uint _creatorIncentive, uint _partnerIncentive, uint _voterIncentive) public override onlySuperNodeLogic {
+        id2incentivePlan[_id] = IncentivePlan(_creatorIncentive, _partnerIncentive, _voterIncentive);
+        id2updateHeight[_id] = block.number;
     }
 
-    function updateIsOfficial(address _addr, bool _flag) public override onlySuperNodeLogic {
+    function updateIsOfficial(uint _id, bool _flag) public override onlySuperNodeLogic {
         if(tx.origin != owner()) {
             return;
         }
-        uint id = addr2id[_addr];
-        id2isOfficial[id] = _flag;
-        id2updateHeight[id] = block.number;
+        id2isOfficial[_id] = _flag;
+        id2updateHeight[_id] = block.number;
     }
 
-    function updateState(address _addr, uint _state) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        uint oldState = id2state[id];
-        id2state[id] = _state;
-        id2updateHeight[id] = block.number;
+    function updateState(uint _id, uint _state) public override onlySuperNodeLogic {
+        uint oldState = id2state[_id];
+        id2state[_id] = _state;
+        id2updateHeight[_id] = block.number;
         if(_state ==Constant.NODE_STATE_DISABLE) {
-            id2disableHeight[id] = block.number;
+            id2disableHeight[_id] = block.number;
         } else {
             if(oldState == Constant.NODE_STATE_DISABLE) {
-                id2disableHeight[id] = 0;
+                id2disableHeight[_id] = 0;
             }
         }
     }
 
-    function removeMember(address _addr, uint _index) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
+    function removeMember(uint _id, uint _index) public override onlySuperNodeLogic {
         if(_index == 0) {
-            dissolve(id);
+            dissolve(_id);
         } else {
-            if(_index >= id2founders[id].length) {
+            if(_index >= id2founders[_id].length) {
                 return;
             }
-            for(uint i = _index; i < id2founders[id].length - 1; i++) { // by order
-                id2founders[id][i] = id2founders[id][i + 1];
+            for(uint i = _index; i < id2founders[_id].length - 1; i++) { // by order
+                id2founders[_id][i] = id2founders[_id][i + 1];
             }
-            id2founders[id].pop();
-            id2updateHeight[id] = block.number;
+            id2founders[_id].pop();
+            id2updateHeight[_id] = block.number;
         }
     }
 
@@ -179,10 +171,9 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
         delete id2updateHeight[_id];
     }
 
-    function updateLastRewardHeight(address _addr, uint _height) public override onlySuperNodeLogic {
-        uint id = addr2id[_addr];
-        id2lastRewardHeight[id] = _height;
-        id2updateHeight[id] = block.number;
+    function updateLastRewardHeight(uint _id, uint _height) public override onlySuperNodeLogic {
+        id2lastRewardHeight[_id] = _height;
+        id2updateHeight[_id] = block.number;
     }
 
     function updateFounderUnlockHeight(address _addr, uint _lockID, uint _unlockHeight) public override onlyAmContract {
@@ -478,6 +469,14 @@ contract SuperNodeStorage is ISuperNodeStorage, System {
     function existNodeFounder(address _founder) public view override returns (bool) {
         // return existFounder(_founder) || getMasterNodeStorage().existFounder(_founder);
         return false;
+    }
+
+    function getFounders(uint _id) public view override returns (MemberInfo[] memory) {
+        return id2founders[_id];
+    }
+
+    function getIncentivePlan(uint _id) public view override returns (IncentivePlan memory) {
+        return id2incentivePlan[_id];
     }
 
     function selectTopK(address[] memory _addrs, uint[] memory _votes, uint k) internal pure {

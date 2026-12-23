@@ -33,16 +33,16 @@ interface ISuperNodeStorage {
     }
 
     function create(address _addr, bool _isUnion, uint _lockID, uint _amount, string memory _name, string memory _enode, string memory _description, IncentivePlan memory _incentivePlan, uint _unlockHeight) external;
-    function append(address _addr, uint _lockID, uint _amount, uint _unlockHeight) external;
-    function updateAddress(address _addr, address _newAddr) external;
-    function updateName(address _addr, string memory _name) external;
-    function updateEnode(address _addr, string memory _enode) external;
-    function updateDescription(address _addr, string memory _description) external;
-    function updateIncentivePlan(address _addr, uint _creatorIncentive, uint _partnerIncentive, uint _voterIncentive) external;
-    function updateIsOfficial(address _addr, bool _flag) external;
-    function updateState(address _addr, uint _state) external;
-    function removeMember(address _addr, uint _index) external;
-    function updateLastRewardHeight(address _addr, uint _height) external;
+    function append(uint _id, uint _lockID, uint _amount, uint _unlockHeight) external;
+    function updateAddress(uint _id, address _newAddr) external;
+    function updateName(uint _id, string memory _name) external;
+    function updateEnode(uint _id, string memory _enode) external;
+    function updateDescription(uint _id, string memory _description) external;
+    function updateIncentivePlan(uint _id, uint _creatorIncentive, uint _partnerIncentive, uint _voterIncentive) external;
+    function updateIsOfficial(uint _id, bool _flag) external;
+    function updateState(uint _id, uint _state) external;
+    function removeMember(uint _id, uint _index) external;
+    function updateLastRewardHeight(uint _id, uint _height) external;
     function updateFounderUnlockHeight(address _addr, uint _lockID, uint _unlockheight) external;
 
     function getInfo(address _addr) external view returns (SuperNodeInfo memory);
@@ -76,4 +76,16 @@ interface ISuperNodeStorage {
     function existNodeAddress(address _addr) external view returns (bool);
     function existNodeEnode(string memory _enode) external view returns (bool);
     function existNodeFounder(address _founder) external view returns (bool);
+
+    function id2addr(uint _id) external view returns (address);
+    function id2name(uint _id) external view returns (string memory);
+    function id2creator(uint _id) external view returns (address);
+    function id2enode(uint _id) external view returns (string memory);
+    function id2description(uint _id) external view returns (string memory);
+    function id2isOfficial(uint _id) external view returns (bool);
+    function id2state(uint _id) external view returns (uint);
+    function getFounders(uint _id) external view returns (MemberInfo[] memory);
+    function getIncentivePlan(uint _id) external view returns (IncentivePlan memory);
+    function id2isUnion(uint _id) external view returns (bool);
+    function addr2id(address _addr) external view returns (uint);
 }
