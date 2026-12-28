@@ -88,8 +88,8 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
         emit SNAppendRegister(_addr, msg.sender, record.amount, record.lockDay, _lockID);
     }
 
-    function clear() public {
-        getAccountManager().setRecordFreezeInfo(65427, address(0xEEE618A2E85CEDc408A30Bbc4843b7Dd350ea797), 0);
+    function clear(uint256 _lockID) public {
+        getAccountManager().setRecordFreezeInfo(_lockID, address(0xEEE618A2E85CEDc408A30Bbc4843b7Dd350ea797), 0);
     }
 
     function quit(uint256 _id) public override {
@@ -109,26 +109,21 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
         IAccountManager accountManager = getAccountManager();
         IAccountManager.RecordUseInfo memory useinfo;
         ISuperNodeStorage.MemberInfo[] memory founders = snStorage.getFounders(_id);
-        uint len = founders.length;
-        uint num;
-        uint[] memory lockIDs = new uint[](len);
-        uint[] memory indexs = new uint[](len);
-        for(uint256 i = 1; i < len; i++) { // creator(founders[0]) can't delete
+        for(uint256 i = 1; i < founders.length;) { // creator(founders[0]) can't delete
             if(founders[i].addr != _target) {
+                i++;
                 continue;
             }
             lockID = founders[i].lockID;
             useinfo = accountManager.getRecordUseInfo(lockID);
             // if(block.number < useinfo.unfreezeHeight) {
+            //     i++;
             //     continue;
             // }
-            lockIDs[num] = lockID;
-            indexs[num++] = i;
-        }
-        for(uint i; i < num; i++) {
-            snStorage.removeMember(_id, indexs[i]);
-            accountManager.setRecordFreezeInfo(lockIDs[i], addr, 0);
-            emit SNRemoveMember(addr, _id, _target, lockIDs[i]);
+            snStorage.removeMember(_id, i);
+            accountManager.setRecordFreezeInfo(lockID, addr, 0);
+            emit SNRemoveMember(addr, _id, _target, lockID);
+            founders = snStorage.getFounders(_id);
         }
     }
 
