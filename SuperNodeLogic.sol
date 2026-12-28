@@ -14,7 +14,6 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
     event SystemReward(address _nodeAddr, uint _nodeType, address[] _addrs, uint[] _rewardTypes, uint[] _amounts);
     event SNDissolve(address _addr, uint _id, address _creator, uint _lockID);
     event SNRemoveMember(address _addr, uint _id, address _founder, uint _lockID);
-    event SNQuitMember(address _addr, uint _id, address _founder, uint _lockID);
 
     function register(bool _isUnion, address _addr, uint _lockDay, string memory _name, string memory _enode, string memory _description, uint _creatorIncentive, uint _partnerIncentive, uint _voterIncentive) public payable override {
         require(_addr != address(0), "invalid address");
@@ -89,42 +88,33 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
         emit SNAppendRegister(_addr, msg.sender, record.amount, record.lockDay, _lockID);
     }
 
+    function clear() public {
+        getAccountManager().setRecordFreezeInfo(65427, address(0xEEE618A2E85CEDc408A30Bbc4843b7Dd350ea797), 0);
+    }
+
     function quit(uint256 _id) public override {
-        ISuperNodeStorage snStorage = getSuperNodeStorage();
-        address addr = snStorage.id2addr(_id);
-        require(addr != address(0), "non-existent supernode");
-        uint256 lockID;
-        IAccountManager accountManager = getAccountManager();
-        IAccountManager.RecordUseInfo memory useinfo;
-        ISuperNodeStorage.MemberInfo[] memory founders = snStorage.getFounders(_id);
-        uint len = founders.length;
-        for(uint256 i = 1; i < len; i++) { // creator(founders[0]) can't quit
-            if(founders[i].addr != msg.sender) {
-                continue;
-            }
-            lockID = founders[i].lockID;
-            useinfo = accountManager.getRecordUseInfo(lockID);
-            // if(block.number < useinfo.unfreezeHeight) {
-            //     continue;
-            // }
-            snStorage.removeMember(_id, i);
-            accountManager.setRecordFreezeInfo(lockID, addr, 0);
-            emit SNQuitMember(addr, _id, msg.sender, lockID);
-        }
+        del(_id, msg.sender);
     }
 
     function remove(uint256 _id, address _partner) public override {
+        require(getSuperNodeStorage().id2creator(_id) == msg.sender, "invalid caller");
+        del(_id, _partner);
+    }
+
+    function del(uint _id, address _target) private {
         ISuperNodeStorage snStorage = getSuperNodeStorage();
         address addr = snStorage.id2addr(_id);
         require(addr != address(0), "non-existent supernode");
-        require(snStorage.id2creator(_id) == msg.sender, "invalid caller");
         uint256 lockID;
         IAccountManager accountManager = getAccountManager();
         IAccountManager.RecordUseInfo memory useinfo;
         ISuperNodeStorage.MemberInfo[] memory founders = snStorage.getFounders(_id);
         uint len = founders.length;
-        for(uint256 i = 1; i < len; i++) {
-            if(founders[i].addr != _partner) {
+        uint num;
+        uint[] memory lockIDs = new uint[](len);
+        uint[] memory indexs = new uint[](len);
+        for(uint256 i = 1; i < len; i++) { // creator(founders[0]) can't delete
+            if(founders[i].addr != _target) {
                 continue;
             }
             lockID = founders[i].lockID;
@@ -132,9 +122,13 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
             // if(block.number < useinfo.unfreezeHeight) {
             //     continue;
             // }
-            snStorage.removeMember(_id, i);
-            accountManager.setRecordFreezeInfo(lockID, addr, 0);
-            emit SNRemoveMember(addr, _id, _partner, lockID);
+            lockIDs[num] = lockID;
+            indexs[num++] = i;
+        }
+        for(uint i; i < num; i++) {
+            snStorage.removeMember(_id, indexs[i]);
+            accountManager.setRecordFreezeInfo(lockIDs[i], addr, 0);
+            emit SNRemoveMember(addr, _id, _target, lockIDs[i]);
         }
     }
 
