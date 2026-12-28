@@ -362,8 +362,8 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
 
     function compressEnode(string memory _enode) internal pure returns (string memory) {
         bytes memory enodeBytes = bytes(_enode);
-        uint pos;
         uint len = enodeBytes.length;
+        uint pos = len;
         for (uint i; i < len; i++) {
             if (enodeBytes[i] == "?") {
                 pos = i;
