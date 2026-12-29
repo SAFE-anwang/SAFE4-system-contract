@@ -88,38 +88,34 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
         emit SNAppendRegister(_addr, msg.sender, record.amount, record.lockDay, _lockID);
     }
 
-    function quit(uint256 _id) public override {
-        del(_id, msg.sender);
+    function quit(uint256 _id, uint256 _lockID) public override {
+        IAccountManager.AccountRecord memory record = getAccountManager().getRecordByID(_lockID);
+        require(record.addr == msg.sender, "lockID isn't your");
+        del(_id, msg.sender, _lockID);
     }
 
-    function remove(uint256 _id, address _partner) public override {
+    function remove(uint256 _id, uint256 _lockID) public override {
         require(getSuperNodeStorage().id2creator(_id) == msg.sender, "invalid caller");
-        del(_id, _partner);
+        IAccountManager.AccountRecord memory record = getAccountManager().getRecordByID(_lockID);
+        del(_id, record.addr, _lockID);
     }
 
-    function del(uint _id, address _target) private {
+    function del(uint _id, address _target, uint256 _lockID) private {
         ISuperNodeStorage snStorage = getSuperNodeStorage();
         address addr = snStorage.id2addr(_id);
         require(addr != address(0), "non-existent supernode");
-        uint256 lockID;
         IAccountManager accountManager = getAccountManager();
-        IAccountManager.RecordUseInfo memory useinfo;
+        IAccountManager.RecordUseInfo memory useinfo = accountManager.getRecordUseInfo(_lockID);
+        require(block.number >= useinfo.unfreezeHeight, "lockID is frozen");
         ISuperNodeStorage.MemberInfo[] memory founders = snStorage.getFounders(_id);
-        for(uint256 i = 1; i < founders.length;) { // creator(founders[0]) can't delete
-            if(founders[i].addr != _target) {
-                i++;
-                continue;
+        uint len = founders.length;
+        for(uint i = 1; i < len; i++) {
+            if(founders[i].lockID == _lockID) {
+                snStorage.removeMember(_id, i);
+                accountManager.setRecordFreezeInfo(_lockID, addr, 0);
+                emit SNRemoveMember(addr, _id, _target, _lockID);
+                break;
             }
-            lockID = founders[i].lockID;
-            useinfo = accountManager.getRecordUseInfo(lockID);
-            if(block.number < useinfo.unfreezeHeight) {
-                i++;
-                continue;
-            }
-            snStorage.removeMember(_id, i);
-            accountManager.setRecordFreezeInfo(lockID, addr, 0);
-            emit SNRemoveMember(addr, _id, _target, lockID);
-            founders = snStorage.getFounders(_id);
         }
     }
 
