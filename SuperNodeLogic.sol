@@ -88,10 +88,6 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
         emit SNAppendRegister(_addr, msg.sender, record.amount, record.lockDay, _lockID);
     }
 
-    function clear(uint256 _lockID) public {
-        getAccountManager().setRecordFreezeInfo(_lockID, address(0xEEE618A2E85CEDc408A30Bbc4843b7Dd350ea797), 0);
-    }
-
     function quit(uint256 _id) public override {
         del(_id, msg.sender);
     }
@@ -116,10 +112,10 @@ contract SuperNodeLogic is ISuperNodeLogic, System {
             }
             lockID = founders[i].lockID;
             useinfo = accountManager.getRecordUseInfo(lockID);
-            // if(block.number < useinfo.unfreezeHeight) {
-            //     i++;
-            //     continue;
-            // }
+            if(block.number < useinfo.unfreezeHeight) {
+                i++;
+                continue;
+            }
             snStorage.removeMember(_id, i);
             accountManager.setRecordFreezeInfo(lockID, addr, 0);
             emit SNRemoveMember(addr, _id, _target, lockID);
